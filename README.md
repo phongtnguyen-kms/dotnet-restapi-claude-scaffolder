@@ -63,7 +63,6 @@ Then Claude proposes **fields per feature**. You confirm each table.
 | PowerShell 7 (`pwsh`) | ✅ | For `scripts/test.ps1` |
 | SQL Server or PostgreSQL | ⚠️ | Unless using Docker hosting |
 | Docker Desktop | 🐳 | Only for Docker hosting |
-| Aspire CLI | 💡 | Only to generate the compose file |
 | git | 💡 | Optional. `git init` only, no commit |
 
 Preflight checks all of this for you and picks free local ports.
@@ -158,7 +157,7 @@ Dependencies point inward. Domain depends on nothing. `Architecture.Tests` enfor
 
 ### 💡 Tips
 
-- Never edit generated migrations or compose files by hand.
+- Never edit generated migrations by hand.
 - Run `pwsh scripts/normalize-line-endings.ps1` after generating files (keeps LF).
 - Change a convention in the **rule file**, not in one generated solution.
 - Bump package versions only in rule 02. Test with a throwaway scaffold.

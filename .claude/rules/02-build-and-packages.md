@@ -93,7 +93,6 @@ Projects reference packages **without** `Version=`. Only the packages that the s
     <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />                            <!-- [aspire] -->
     <PackageVersion Include="Aspire.Hosting.SqlServer" Version="13.6.5" />                          <!-- [docker] SqlServer -->
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="13.6.5" />                         <!-- [docker] PostgreSql -->
-    <PackageVersion Include="Aspire.Hosting.Docker" Version="13.6.5" />                             <!-- [docker] compose publishing (rule 07) -->
     <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.0" />
     <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="10.11.0" />
     <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
@@ -117,7 +116,7 @@ Projects reference packages **without** `Version=`. Only the packages that the s
 
 | Project | Packages |
 |---|---|
-| AppHost | `Aspire.Hosting.AppHost`, + `Aspire.Hosting.SqlServer` or `Aspire.Hosting.PostgreSQL`, + `Aspire.Hosting.Docker` [docker] |
+| AppHost | `Aspire.Hosting.AppHost`, + `Aspire.Hosting.SqlServer` or `Aspire.Hosting.PostgreSQL` |
 | ServiceDefaults | the 7 resilience/discovery/OpenTelemetry packages |
 | API | `Microsoft.AspNetCore.OpenApi`, `Swashbuckle.AspNetCore.SwaggerUI`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`, `FluentValidation.DependencyInjectionExtensions`, `Microsoft.AspNetCore.Authentication.JwtBearer` [auth], `Asp.Versioning.Mvc` + `Asp.Versioning.Mvc.ApiExplorer` [versioning] |
 | Logging | `Serilog.AspNetCore` |
@@ -239,6 +238,7 @@ TestResults/
 coverage/
 appsettings.*.local.json
 .env*
+!.env.example   # [docker] deploy/.env.example is committed
 .DS_Store
 Thumbs.db
 *.log
@@ -315,4 +315,4 @@ finally { Pop-Location }
 - `{Project}.API.csproj` has `<UserSecretsId>{project}-api</UserSecretsId>`. `{Project}.AppHost.csproj` has `<UserSecretsId>{project}-apphost</UserSecretsId>`.
 - No `InternalsVisibleTo`. Tests go through public types: `internal` entity configurations are covered through the DbContext, and `internal` mappers through their service.
 - **Visual Studio must show no diagnostics either.** `.editorconfig` code-style rules (`IDE…`) appear in the IDE as warnings but are not enforced by a plain `dotnet build`. The verification therefore also builds with `dotnet build -p:EnforceCodeStyleInBuild=true --no-incremental` (0 warnings; `--no-incremental` because an incremental build skips the analyzers; test projects keep `GenerateDocumentationFile` on, otherwise the SDK fails them with `EnableGenerateDocumentationFile` because IDE0005 needs it); fix the code, never loosen a rule to pass. Interface members carry no accessibility modifier (`dotnet_style_require_accessibility_modifiers = for_non_interface_members`).
-- Never suppress a warning with `NoWarn` or `#pragma` except `CS1591` (global) and `ASPIRE010` + `ASPIRECOMPUTE001` (AppHost, rule 07). Fix the cause instead.
+- Never suppress a warning with `NoWarn` or `#pragma` except `CS1591` (global) and `ASPIRE010` (AppHost, rule 07). Fix the cause instead.

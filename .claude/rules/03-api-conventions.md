@@ -21,7 +21,7 @@
 
 `PUT` here updates **only the fields present in the body**. Every property of `Update{Entity}Request` is nullable (`string?`, `bool?`, `Role?`, …); `null` or an absent property means "leave unchanged". Consequences, all fixed:
 
-- No "required" validation on update: validators wrap each property's rules in `.When(x => x.Prop is not null)`. A property that *is* sent is still validated (a sent `firstName: ""` fails `NotEmpty()`, a sent email must be valid, max lengths apply). An empty body is valid and changes nothing (the row is still saved and its `RowVersion` still moves).
+- No "required" validation on update: validators wrap each property's rules in `.When(x => x.Prop is not null)`. A property that *is* sent is still validated (a sent `firstName: ""` fails `NotEmpty()`, a sent email must be valid, max lengths apply). An empty body is valid and changes nothing: EF sees no change, so no `UPDATE` runs and `RowVersion` and `UpdatedAt` stay as they were (the returned `ETag` is unchanged).
 - Optional (nullable) entity fields cannot be cleared to `null` through update; this is the accepted limit of "null = unchanged". A feature that needs clearing is a `/modify-feature` change (e.g. a dedicated action).
 - Uniqueness is re-checked only when a unique field is sent **and** differs from the stored value.
 - The OpenAPI summary says "Updates the supplied fields of a {entity}."

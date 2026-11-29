@@ -3,8 +3,8 @@
 - **Database hosting is the user's choice** (`.scaffold.json` `"databaseHosting"`), asked during the interview, never assumed:
   - `"Local"` (default, and the only option without Aspire): the developer's own installed server. Its connection string lives in the API's user-secrets (rule 05). Nothing needs a container runtime.
   - `"Docker"` **[docker]** (only with `"aspire": true`): the AppHost starts the database as an Aspire container resource and passes the connection string to the API. Needs Docker Desktop (or another Docker-compatible runtime) running whenever the AppHost runs.
-- In both modes: no hand-written Dockerfile or docker-compose file, and tests never use containers (no Testcontainers; tests use SQLite, rule 06). Aspire is the only thing that may start a container.
-- **Docker compose [docker]**: with Docker hosting, the AppHost also declares a Docker Compose environment, and `aspire publish` **generates** `docker-compose.yaml` (database container with its volume + the API as a container image built by the .NET SDK, so there is still no Dockerfile) into `deploy/compose/`. The file is generated output: never edit it by hand; change the AppHost and publish again. Local hosting has no compose file.
+- In both modes tests never use containers (no Testcontainers; tests use SQLite, rule 06). In development only Aspire starts containers.
+- **Production deployment files [docker]**: with Docker hosting the solution also ships hand-written, committed `deploy/Dockerfile`, `deploy/docker-compose.yaml`, `deploy/.env.example` and a root `.dockerignore` (see "Production Docker files" below). They are independent of the AppHost: Aspire is for local development, the compose file is for deployment. No `Aspire.Hosting.Docker`, no `AddDockerComposeEnvironment`, no `aspire publish`. Local hosting has none of these files.
 - **ServiceDefaults is always generated**, with or without Aspire, because the API calls `AddServiceDefaults()`/`MapDefaultEndpoints()` for OpenTelemetry and health checks.
 - **AppHost only when `"aspire": true`.** When it exists, it's the startup project, and other projects (UIs, workers) can later be added to the same dashboard with `builder.AddProject<…>()`.
 
@@ -35,9 +35,6 @@ Delete `{Project}.ServiceDefaults/obj` afterwards (the template run leaves resto
     <UserSecretsId>{project}-apphost</UserSecretsId>
     <!-- Runs with the NuGet dashboard instead of the Aspire CLI bundle, so `dotnet run` works without the Aspire CLI. -->
     <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
-    <!-- [docker] the compose environment API is marked experimental; use the exact ID the compiler reports (ASPIRECOMPUTE001 expected) and list it in rule 02. -->
-    <NoWarn>$(NoWarn);ASPIRECOMPUTE001</NoWarn>                    <!-- [docker] -->
-
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../{Project}.API/{Project}.API.csproj" />
@@ -45,7 +42,6 @@ Delete `{Project}.ServiceDefaults/obj` afterwards (the template run leaves resto
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.AppHost" />
     <PackageReference Include="Aspire.Hosting.SqlServer" />      <!-- [docker] SqlServer; PostgreSql: Aspire.Hosting.PostgreSQL -->
-    <PackageReference Include="Aspire.Hosting.Docker" />         <!-- [docker] -->
   </ItemGroup>
 </Project>
 ```
@@ -90,9 +86,6 @@ public static class Program
     public static void Main(string[] args)
     {
         IDistributedApplicationBuilder builder = DistributedApplication.CreateBuilder(args);
-
-        // Only used by `aspire publish` (writes deploy/compose); `dotnet run` starts the resources below as before.
-        builder.AddDockerComposeEnvironment("compose");
 
         IResourceBuilder<SqlServerDatabaseResource> database = builder.AddSqlServer("sql")   // PostgreSql: builder.AddPostgres("postgres"), IResourceBuilder<PostgresDatabaseResource>
             .WithDataVolume()
@@ -181,9 +174,117 @@ try { $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopbac
 
 Selection reserves nothing, so two scaffolds started at the same time pick the same ports. Scaffold one solution at a time. If no offset up to 99 works, ask the user for a base port. The [docker] database container uses Aspire's own dynamic host port and needs no entry.
 
-## Generating the compose file [docker]
+## Production Docker files [docker]
 
-From the root, with the Aspire CLI installed (`aspire --version`): `aspire publish -o deploy/compose`. It writes `docker-compose.yaml` and a `.env` template whose parameters (e.g. the database password) are left empty. `.env*` is git-ignored (rule 02), so passwords never get committed; commit `docker-compose.yaml`. Run it with `docker compose --env-file deploy/compose/.env -f deploy/compose/docker-compose.yaml up -d` after filling `.env`. The scaffolder runs the publish at the end of generation when the CLI is present; otherwise it says so and the README documents the command. Aspire's compose publishing is deployment-by-file only (no `aspire deploy` is assumed). Verify the package API on every Aspire version bump (rule 02).
+Hand-written, committed, LF (rule 02). They don't depend on Aspire or the AppHost and are never regenerated; edit them like any source file (rule 10 applies). The build context is the **solution root**, because `Directory.*` and CPM files live there.
+
+`.dockerignore` (root):
+
+```
+**/bin/
+**/obj/
+.git/
+.vs/
+.claude/
+.artifacts/
+coverage/
+Test/
+deploy/.env
+**/appsettings.*.local.json
+```
+
+`deploy/Dockerfile` (`dotnet-ef` comes from `dotnet-tools.json`, so the bundle uses the pinned EF version; `{Project}`, `{project}` replaced; verify the bundle flags with a throwaway scaffold on every SDK/EF bump, rule 02):
+
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+COPY . .
+RUN dotnet publish {Project}.API/{Project}.API.csproj -c Release -o /out/api /p:UseAppHost=false
+RUN dotnet tool restore  && dotnet tool run dotnet-ef migrations bundle --project {Project}.Infrastructure --startup-project {Project}.Infrastructure       --self-contained --force -o /out/efbundle
+
+# One-shot job: applies every migration, then exits. Never part of the running API.
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrate
+WORKDIR /app
+COPY --from=build /out/efbundle .
+USER $APP_UID
+ENTRYPOINT ["/bin/sh", "-c", "./efbundle --connection \"$ConnectionStrings__Default\""]
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /out/api .
+USER $APP_UID
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "{Project}.API.dll"]
+```
+
+`deploy/docker-compose.yaml` (SqlServer shown; PostgreSql differences in the table below). Three services: `db`, `migrate` (runs once after `db` is healthy), `api` (starts after `migrate` succeeded):
+
+```yaml
+name: {project}
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in deploy/.env}
+    volumes:
+      - db-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  migrate:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: migrate }
+    environment:
+      ConnectionStrings__Default: Server=db;Database={Project};User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    build: { context: .., dockerfile: deploy/Dockerfile, target: final }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Default: Server=db;Database={Project};User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:?Set JWT_SIGNING_KEY in deploy/.env}      # [auth]
+      SeedAdmin__Email: ${SEED_ADMIN_EMAIL:-}                                       # [auth]
+      SeedAdmin__Password: ${SEED_ADMIN_PASSWORD:-}                                 # [auth]
+      Cors__AllowedOrigins__0: ${CORS_ORIGIN:-}
+    ports:
+      - "${API_PORT:-8080}:8080"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+
+volumes:
+  db-data:
+```
+
+| | SqlServer | PostgreSql |
+|---|---|---|
+| `db` image / data path | `mcr.microsoft.com/mssql/server:2022-latest`, `/var/opt/mssql` | `postgres:17`, `/var/lib/postgresql/data` |
+| `db` environment | as above | `POSTGRES_DB: {db}`, `POSTGRES_USER: {db}`, `POSTGRES_PASSWORD: ${DB_PASSWORD:?…}` |
+| `db` healthcheck | `sqlcmd` as above | `["CMD-SHELL", "pg_isready -U {db} -d {db}"]` |
+| connection string | `Server=db;Database={Project};User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True` | `Host=db;Database={db};Username={db};Password=${DB_PASSWORD}` |
+
+`deploy/.env.example` (committed; every value empty or a placeholder, **never a real secret**; `.gitignore` keeps `.env*` ignored except this file, rule 02):
+
+```
+DB_PASSWORD=
+JWT_SIGNING_KEY=
+SEED_ADMIN_EMAIL=
+SEED_ADMIN_PASSWORD=
+CORS_ORIGIN=
+API_PORT=8080
+```
+
+Without [auth], drop the `JWT_*` and `SEED_*` lines everywhere. Usage: copy to `deploy/.env`, fill it, then `docker compose --env-file deploy/.env -f deploy/docker-compose.yaml up -d --build`. TLS is terminated by a reverse proxy in front of the API (the container listens on plain HTTP 8080); `UseHttpsRedirection` stays and is then a no-op. The `db` port is deliberately not published. The scaffolder's verification runs `docker compose -f deploy/docker-compose.yaml config` (with a dummy `DB_PASSWORD`/`JWT_SIGNING_KEY`) when Docker is available, and `docker build -f deploy/Dockerfile --target final .` when the user agrees; otherwise it says so in the report.
 
 ## Running
 
