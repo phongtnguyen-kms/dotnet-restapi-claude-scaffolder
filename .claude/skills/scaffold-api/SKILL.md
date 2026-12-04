@@ -23,9 +23,9 @@ Run these and keep the results; the interview only asks what they leave open.
 | git | `git --version` | optional |
 | Network | `dotnet package search Riok.Mapperly --exact-match --take 1 --source https://api.nuget.org/v3/index.json` | nuget.org reachable (required). `--source` keeps the user's other feeds (offline Visual Studio source, private feeds) out of the check |
 | Docker | `docker info --format '{{.ServerVersion}}'` | runtime running (only informs the hosting question; never required) |
-| Free ports | the loopback bind test in rule 07, "Ports" | the port set for the solution (rule 07 offset algorithm) |
+| Free ports | the loopback bind test in rule 07, "Ports" | the port set for the solution (rule 07 random-in-range algorithm) |
 
-On macOS/Linux, use `systemctl is-active mssql-server` / `postgresql`, or ask the user. Port selection runs once with the AppHost ports included; if the user later answers no to Aspire, only the API ports are used (same offset).
+On macOS/Linux, use `systemctl is-active mssql-server` / `postgresql`, or ask the user. Port selection runs once with the AppHost ports included; if the user later answers no to Aspire, only the API ports are used (same draws).
 
 ## Phase 1 — Interview
 
@@ -61,7 +61,7 @@ Create the folder and write, in this order:
    ```json
    {
      "scaffolder": "asp-net-web-api-scaffolder",
-     "scaffolderVersion": "1.10.0",
+     "scaffolderVersion": "1.11.3",
      "projectName": "{Project}",
      "projectKebab": "{project}",
      "description": "<description>",
@@ -71,7 +71,7 @@ Create the folder and write, in this order:
      "aspire": true,
      "databaseHosting": "Local",
      "apiVersioning": false,
-     "ports": { "apiHttps": 7080, "apiHttp": 5080, "appHostHttps": 17080, "appHostHttp": 15080, "otlpHttps": 21080, "otlpHttp": 19080, "resourceServiceHttps": 22080, "resourceServiceHttp": 20080 },
+     "ports": { "apiHttps": 7123, "apiHttp": 5123, "appHostHttps": 17123, "appHostHttp": 15123, "otlpHttps": 21123, "otlpHttp": 19123, "resourceServiceHttps": 22123, "resourceServiceHttp": 20123 },
      "features": []
    }
    ```
@@ -83,7 +83,7 @@ Create the folder and write, in this order:
 
 ## Phase 3 — Base code, test-first, inside-out
 
-For each step: write its tests first (if its project has a test project), run them and see them fail, write the code, then run the tests again and see them pass (rule 06). Run `dotnet test --project <TestsProject>` per step. The gate applies per test project, so finish each project fully.
+For each step follow rule 06 literally, with no exception for the initial scaffold: (1) write **only** the tests, (2) run `dotnet test --project <TestsProject>` and confirm it fails or doesn't compile because the code is missing (note the result in the Red/Green log), (3) only then write the production code, (4) run again until green (log it). Never write a layer's tests and code in the same tool call, and never skip the red run because the code "is known from the rules". The gate applies per test project, so finish each project fully. The final report (Phase 7, step 5) includes the Red/Green log.
 
 | Step | Project | Content (rule) |
 |---|---|---|
@@ -100,7 +100,7 @@ For each step: write its tests first (if its project has a test project), run th
 | 11 | ServiceDefaults (+ AppHost [aspire]) | rule 07 |
 | 12 | Architecture.Tests | rule 06 |
 
-Steps 7–10 are the exception to tests-first-per-step and to the per-step gate: their behaviour (audit, soft delete, paging, sorting, services, endpoints) can only be exercised through a real entity, and `Program` needs Users (and Auth [auth]) to compose. Write their code in this phase, write their tests in Phase 4/5 together with the first feature's tests (red before green still applies there), and check the gate for Infrastructure, Repository and Services at the end of Phase 4, and for API at the end of Phase 5 (Phase 4 without auth). Create the `InitialCreate` migration (Phase 6, step 1) before the first API tests that start a Development host (rule 06). Architecture.Tests is exempt from red-first (rule 06).
+Steps 7–10 are the exception to tests-first-per-step and to the per-step gate: their behaviour (audit, soft delete, paging, sorting, services, endpoints) can only be exercised through a real entity, and `Program` needs Users (and Auth [auth]) to compose. Write their code in this phase (it must compile, which needs the first feature's entity; a minimal stub of the code is acceptable only as far as needed for that), write their tests in Phase 4/5 together with the first feature's tests and run them red against the stub/missing members before completing the code (rule 06: red before green still applies, and the run is logged), and check the gate for Infrastructure, Repository and Services at the end of Phase 4, and for API at the end of Phase 5 (Phase 4 without auth). Create the `InitialCreate` migration (Phase 6, step 1) before the first API tests that start a Development host (rule 06). Architecture.Tests is exempt from red-first (rule 06).
 
 ## Phase 4 — Features
 
@@ -126,7 +126,7 @@ Follow rule 08 test-first: Domain additions (`Role`, `PasswordHash`), options, `
 2. `pwsh scripts/test.ps1` → the **full** suite (every test project, never a partial run): every test passes and every gated assembly is ≥ 90%. Always show the full per-assembly coverage table (from `coverage/report/Summary.txt`) and give the path `coverage/report/index.html`; open it for the user when the environment allows. This is mandatory on first generation, also when the earlier phases already ran per-project tests.
 3. Run the `conventions-reviewer` agent on `<root>`. Fix every violation it reports, repeat steps 1–2, then run the reviewer again. Repeat until it reports PASS.
 4. Smoke run, only if the connection string was set (never with Docker hosting): start `dotnet run --project {Project}.API --launch-profile http` in the background. Check that `GET http://localhost:{ApiHttpPort}/health` returns 200 and that `GET /openapi/v1.json` contains every feature's path (`/api/v1/...` [versioning]). Then stop the process. With auth, anonymous requests get 401 before model binding, so binding-error shapes (camelCase keys) are covered by the API tests, not the smoke run. If the database can't be reached, report that instead of failing the scaffold.
-5. Report: what was generated (projects, features, endpoints), the coverage table, the commands the user still has to run (secrets with passwords, the seed admin, dev cert trust), and how to run the app.
+5. Report: what was generated (projects, features, endpoints), the Red/Green log (rule 06), the coverage table, the commands the user still has to run (secrets with passwords, the seed admin, dev cert trust), and how to run the app.
 
 ## README.md template (fill every section; drop the [auth]/[aspire]/[docker]/[versioning] parts that don't apply)
 
@@ -237,7 +237,7 @@ Open Claude Code in this folder and run `/add-feature <PluralName>`. To change a
 - Migration: `dotnet tool run dotnet-ef migrations add <Name> --project {Project}.Infrastructure --startup-project {Project}.Infrastructure --output-dir Database/Migrations`
 
 ## Rules
-`.claude/rules/01`–`10` are binding and win over skills and agent defaults. Test-first is mandatory.
+`.claude/rules/01`–`10` are binding and win over skills and agent defaults. Test-first is mandatory. Code follows DRY and OOP/SOLID (rule 09): never repeat logic, reuse a base class, helper or constant instead.
 **Before any source change**, write an implementation plan to `.artifacts/<feature-short-name>/<YYYY-MM-DD>-<summary>.md` (rule 10) and ask the user to approve or revise it. No source file changes until it is approved.
 
 ## Workflows

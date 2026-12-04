@@ -155,24 +155,24 @@ Add `using Aspire.Hosting.ApplicationModel;` when the compiler can't find `IReso
 
 Every local port the solution listens on is picked during preflight so it's free on the user's machine, then written into the launchSettings files and `.scaffold.json`. Later runs read them from there; nothing picks ports at run time.
 
-| Placeholder | `.scaffold.json` key | Default | Used in |
+| Placeholder | `.scaffold.json` key | Range start | Used in |
 |---|---|---|---|
-| `{ApiHttpsPort}` | `apiHttps` | 7080 | API launchSettings (rule 03) |
-| `{ApiHttpPort}` | `apiHttp` | 5080 | API launchSettings |
-| `{AppHostHttpsPort}` | `appHostHttps` | 17080 | AppHost launchSettings [aspire] |
-| `{AppHostHttpPort}` | `appHostHttp` | 15080 | AppHost launchSettings [aspire] |
-| `{OtlpHttpsPort}` | `otlpHttps` | 21080 | AppHost launchSettings [aspire] |
-| `{OtlpHttpPort}` | `otlpHttp` | 19080 | AppHost launchSettings [aspire] |
-| `{ResourceServiceHttpsPort}` | `resourceServiceHttps` | 22080 | AppHost launchSettings [aspire] |
-| `{ResourceServiceHttpPort}` | `resourceServiceHttp` | 20080 | AppHost launchSettings [aspire] |
+| `{ApiHttpsPort}` | `apiHttps` | 7000 | API launchSettings (rule 03) |
+| `{ApiHttpPort}` | `apiHttp` | 5000 | API launchSettings |
+| `{AppHostHttpsPort}` | `appHostHttps` | 17000 | AppHost launchSettings [aspire] |
+| `{AppHostHttpPort}` | `appHostHttp` | 15000 | AppHost launchSettings [aspire] |
+| `{OtlpHttpsPort}` | `otlpHttps` | 21000 | AppHost launchSettings [aspire] |
+| `{OtlpHttpPort}` | `otlpHttp` | 19000 | AppHost launchSettings [aspire] |
+| `{ResourceServiceHttpsPort}` | `resourceServiceHttps` | 22000 | AppHost launchSettings [aspire] |
+| `{ResourceServiceHttpPort}` | `resourceServiceHttp` | 20000 | AppHost launchSettings [aspire] |
 
-Selection (deterministic for a given machine state): for offset `n = 0, 1, 2, … 99`, try every needed port at `default + n`. The first `n` where **all** of them can be bound on loopback wins, so the ports keep their pattern (e.g. 7081/5081/17081…). A port is free when this succeeds (PowerShell 7, any OS; it also catches Windows reserved port ranges):
+Selection (random, like the VS/CLI templates, so two solutions on one machine don't share ports): for every needed port draw a random number from its range (`Range start` column, `start` to `start + 299`: API http 5000–5299, API https 7000–7299, AppHost http 15000–15299, https 17000–17299, resource service http 20000–20299 / https 22000–22299, OTLP http 19000–19299 / https 21000–21299). Draw with `Get-Random -Minimum <low> -Maximum <low+300>`; ports within one solution must be distinct. Keep a draw only when it can be bound on loopback; redraw that port otherwise (up to 100 tries per port, then ask the user for a base port). A port is free when this succeeds (PowerShell 7, any OS; it also catches Windows reserved port ranges):
 
 ```powershell
 try { $l = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port); $l.Start(); $l.Stop(); $true } catch { $false }
 ```
 
-Selection reserves nothing, so two scaffolds started at the same time pick the same ports. Scaffold one solution at a time. If no offset up to 99 works, ask the user for a base port. The [docker] database container uses Aspire's own dynamic host port and needs no entry.
+Selection reserves nothing, so a collision with another solution is possible but unlikely (1 in 300 per port); the user changes the launchSettings ports and `.scaffold.json` `ports` by hand if it happens. The [docker] database container uses Aspire's own dynamic host port and needs no entry.
 
 ## Production Docker files [docker]
 

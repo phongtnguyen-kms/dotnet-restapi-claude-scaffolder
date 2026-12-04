@@ -153,7 +153,7 @@ public sealed class AuthController : ApiControllerBase
 ## Passwords
 
 - Hashing uses `IPasswordHasher<User>` / `PasswordHasher<User>` from `Microsoft.Extensions.Identity.Core` (PBKDF2), registered as a singleton in `AddServices`. Don't use full ASP.NET Core Identity.
-- `CreateUserRequest` carries `Password`, validated with `MinimumLength(UserConstraints.PasswordMinLength = 12)`, `MaximumLength(UserConstraints.PasswordMaxLength = 128)`, and at least one upper-case letter, one lower-case letter and one digit (`Matches`).
+- `CreateUserRequest` carries `Password`, validated with `MinimumLength(UserConstraints.PasswordMinLength = 12)`, `MaximumLength(UserConstraints.PasswordMaxLength = 128)`, and at least one upper-case letter, one lower-case letter and one digit (`Matches`). Every validator derives from `BaseValidator<T>` (rule 03), which stops at the first failing check, so a bad password yields one `password` error, not one per failing check.
 - `UpdateUserRequest` has no password. Password changes aren't part of the base scaffold.
 - `UserDto` never contains the password or its hash.
 

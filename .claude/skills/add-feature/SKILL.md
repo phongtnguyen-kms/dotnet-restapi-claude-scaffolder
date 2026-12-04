@@ -155,6 +155,6 @@ Go layer by layer, inside-out. At each step: write the tests, run `dotnet test -
 4. ✎ `README.md`: add the feature's endpoint table and its filter/sort parameters under "API conventions".
 5. Fill the plan's **Outcome** and set `Status: Implemented` (not when called from `scaffold-api`), before the review so the reviewer sees the final plan.
 6. Run the `conventions-reviewer` agent and fix what it reports; run it again until it reports PASS.
-7. Report the plan path, the files added/changed, the endpoints, and the coverage summary.
+7. Report the plan path, the files added/changed, the endpoints, the Red/Green log (rule 06: tests written alone, red run, then code, green run, per layer), and the coverage summary.
 
 If the work needs anything the approved plan doesn't list, stop and re-approve the plan first (rule 10).

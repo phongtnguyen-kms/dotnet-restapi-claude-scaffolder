@@ -13,7 +13,7 @@ Binding for every generated solution. If another skill or agent says otherwise, 
 | `{Feature}` / `{feature}` | Plural entity, PascalCase / kebab-case | `Users` / `users` |
 | `{Engine}` | `SqlServer` or `PostgreSql` (from `.scaffold.json`) | `SqlServer` |
 | `{ApiRoutePrefix}` | controller route prefix: `api`, or `api/v{version:apiVersion}` [versioning] | `api/v{version:apiVersion}` |
-| `{ApiHttpsPort}`, `{ApiHttpPort}`, `{AppHost…Port}`, … | local ports picked per machine in preflight (rule 07, "Ports"), from `.scaffold.json` `ports` | `7080` |
+| `{ApiHttpsPort}`, `{ApiHttpPort}`, `{AppHost…Port}`, … | local ports picked per machine in preflight (rule 07, "Ports"), from `.scaffold.json` `ports` | `7123` |
 
 Optional parts depend on `.scaffold.json`: **[auth]** = `"auth": true`, **[aspire]** = `"aspire": true`, **[docker]** = `"databaseHosting": "Docker"` (requires [aspire]), **[versioning]** = `"apiVersioning": true` (URL-segment versions, rule 03). Anything not marked is always generated.
 

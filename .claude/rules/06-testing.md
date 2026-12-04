@@ -8,6 +8,13 @@ For every class with logic, in this order:
 2. **Green**: write the smallest production code that makes them pass.
 3. **Refactor**: clean up while the tests stay green.
 
+**How it is carried out (no shortcuts, also in the initial scaffold):**
+
+- Tests and the production code they cover are never written in the same step or tool call. Order: (a) write only the tests; (b) run `dotnet test --project <Tests project>` and read the output: it must show failures or compile errors that name the missing types/members, and a test that passes at this point is fixed or removed (a test that can't fail proves nothing); (c) only then write the production code; (d) run again until green; (e) refactor.
+- Batching is allowed only across classes of the same layer, with the same sequence for the whole batch (all tests, one red run, all code, one green run). A layer's tests and code are never merged into one write.
+- Every red and green run is recorded in a **Red/Green log** (layer, test project, red result as "N failed / compile errors", green result as "N passed"). The scaffold report (and every `add-feature`/`modify-feature` report) shows the log. A layer without a recorded red run is not finished.
+- A deferred layer (see `scaffold-api`, Phase 3: Infrastructure, Repository, Services, API) gets its red run when its tests are written in Phase 4/5, not never.
+
 Exempt from red-first: `{Project}.Architecture.Tests` (it asserts structure that already exists). Generating code without its tests "to add later" is not allowed. A unit of work counts as finished only when `dotnet build` has 0 warnings, `dotnet test` passes, and the coverage gate holds.
 
 ## Stack (exact)

@@ -358,6 +358,7 @@ The repository's sort map uses the same keys (rule 04), and a Repository test ch
 ## Request validation (FluentValidation)
 
 - One validator per request/query record, in `Contracts/Validators/`, named `{RecordName}Validator`, `public sealed`.
+- Every validator derives from `Contracts/Validators/Core/BaseValidator<T>` (`public abstract class BaseValidator<T> : AbstractValidator<T>`, whose constructor sets `RuleLevelCascadeMode = CascadeMode.Stop;`), never from `AbstractValidator<T>` directly; `PagedQueryValidator<TQuery>` derives from it too. Each property reports only its first failing check.
 - Field limits come from `Domain/Constraints/{Entity}Constraints.cs`, never inline numbers. Custom messages come from `Messages/ValidationMessages.cs`; otherwise FluentValidation's default messages are used.
 - Registered with `services.AddValidatorsFromAssemblyContaining<PagedQuery>();` in `Program`.
 - `API/Validation/ValidationFilter.cs` (global MVC filter) validates every action argument that has a registered `IValidator<T>` and throws `FluentValidation.ValidationException` on failure (usings: `FluentValidation`, `FluentValidation.Results`, `Microsoft.AspNetCore.Mvc.Filters`):
