@@ -6,12 +6,47 @@ No app code here. Only **rules, skills and agents** that tell Claude exactly wha
 
 > `.NET 10` · `SQL Server / PostgreSQL` · `Clean architecture` · `90% coverage gate` · `Aspire (optional)`
 
+<img src="assets/demo.gif" alt="Demo: /scaffold-api generating a solution" />
+
+📘 Step-by-step guide: [How-to-run.md](How-to-run.md)
+
 ## 🎯 Purpose
 
 - ⚡ Skip days of setup. Get a building, tested API in one session.
 - 📏 Same rules every time. Same answers → same solution.
 - 🧱 Opinionated layers, so every team project looks alike.
 - 🧪 Test-first. Build has 0 warnings. Coverage ≥ 90%.
+
+## 📥 How to install
+
+Get the toolkit (rules, skills, agents) into Claude Code. Pick **one** target. Run from a clone of this repo (PowerShell 7 or Windows PowerShell).
+
+**A. Per project**: install into the `.claude` folder of a folder you choose. Open Claude Code there.
+
+```powershell
+$target = "D:\Work\MyApi"   # folder you choose
+New-Item -ItemType Directory -Force "$target\.claude" | Out-Null
+Copy-Item .\.claude\* "$target\.claude" -Recurse -Force
+Copy-Item .\CLAUDE.md "$target\CLAUDE.md" -Force
+```
+
+**B. Per user**: install into your user-level `.claude` folder. Works in every folder.
+
+```powershell
+$dest = Join-Path $HOME ".claude"
+New-Item -ItemType Directory -Force $dest | Out-Null
+Copy-Item .\.claude\* $dest -Recurse -Force
+```
+
+**cmd equivalent** (per user):
+
+```cmd
+xcopy /E /I /Y .claude "%USERPROFILE%\.claude"
+```
+
+Check: open Claude Code and type `/scaffold-api`. It must appear in the slash list. Details and troubleshooting: [How-to-run.md](How-to-run.md).
+
+> ⚠️ Copy overwrites same-named files in the target `.claude`. Back it up first if you keep your own rules or skills there.
 
 ## 🚀 How to use
 
@@ -115,16 +150,18 @@ CLAUDE.md     entry guidance and precedence
 
 ### 🤝 Community tools
 
-| Skill | Origin | Role here |
+| Tool | Origin | Role here |
 |---|---|---|
+| `CSharpExpert` agent | 🌍 Community-built, 🔧 customized for this scaffolder | General .NET implementation agent |
 | `csharp-dotnet` | 🌍 Community-built, 🔧 customized for this scaffolder | General C# / .NET 10 guidance |
 | `csharp-xunit` | 🌍 Community-built, 🔧 customized for this scaffolder | xUnit testing guidance |
 | `ef-core` | 🌍 Community-built, 🔧 customized for this scaffolder | EF Core guidance |
 
-- ⚠️ They are **subordinate to the rules**. If a skill and a rule disagree, the rule wins (e.g. rule 04 overrides the "no public setters" advice).
+- ⚠️ They (and the `CSharpExpert` agent) are **subordinate to the rules**. If a skill and a rule disagree, the rule wins (e.g. rule 04 overrides the "no public setters" advice).
 - 🔧 Edits made to fit this scaffolder are intentional. Re-check them before pulling updates from the original sources.
-- 📦 They are copied into every generated solution under `.claude/skills/`.
+- 📦 Skills are copied into every generated solution under `.claude/skills/`, the agent under `.claude/agents/`.
 - 🧩 `scaffold-api`, `add-feature`, `modify-feature` and `conventions-reviewer` are scaffolder-specific, not community tools.
+- 🤖 The `CSharpExpert` agent has the lowest precedence: its test naming (`When…Then…`) loses to rule 06 (`{Method}_{Scenario}_{ExpectedResult}`).
 
 ### Generated solution
 
@@ -161,6 +198,14 @@ Dependencies point inward. Domain depends on nothing. `Architecture.Tests` enfor
 - Run `pwsh scripts/normalize-line-endings.ps1` after generating files (keeps LF).
 - Change a convention in the **rule file**, not in one generated solution.
 - Bump package versions only in rule 02. Test with a throwaway scaffold.
+
+## 🏛️ Architecture & design decisions
+
+What every generated solution contains by default: clean layered architecture, API design and versioning, data access, cross-cutting pieces, how tests are generated and the change workflow. See [architecture-design.md](architecture-design.md).
+
+## 📊 Run time and token usage
+
+A full `/scaffold-api` run takes about 55 minutes of active work and about 262 K output tokens on Sonnet 5.5. See [toolkit-usage.md](toolkit-usage.md) for the measurements.
 
 ## 🛠️ Maintaining the scaffolder
 
