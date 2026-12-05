@@ -10,6 +10,8 @@ No app code here. Only **rules, skills and agents** that tell Claude exactly wha
 
 📘 Step-by-step guide: [How-to-run.md](How-to-run.md)
 
+🧪 Want to see generated output? Browse the [demonstration project](https://github.com/phongtnguyen-kms/dotnet-restapi-claude-scaffolder-demonstration).
+
 ## 🎯 Purpose
 
 - ⚡ Skip days of setup. Get a building, tested API in one session.
@@ -206,6 +208,20 @@ What every generated solution contains by default: clean layered architecture, A
 ## 📊 Run time and token usage
 
 A full `/scaffold-api` run takes about 55 minutes of active work and about 262 K output tokens on Sonnet 5.5. See [toolkit-usage.md](toolkit-usage.md) for the measurements.
+
+## 🎬 Demo prompt: three sample solutions
+
+[.claude/prompts/scaffolder-demo.prompt.md](.claude/prompts/scaffolder-demo.prompt.md) is a ready-made prompt. It spawns three sub-agents in parallel, one per solution, each running `/scaffold-api` with every interview answer pre-filled, into one parent folder. The main agent runs preflight once and hands each sub-agent its own disjoint port set, so ports never collide:
+
+| Subfolder | Project | Auth | Aspire | Database | Versioning |
+|---|---|---|---|---|---|
+| `auth-aspire-docker-postgre` | `UserManagementAuthDocker` | ✅ | ✅ | PostgreSQL in Docker (Aspire) | ✅ `/api/v1` |
+| `no-auth-local` | `UserManagementNoAuth` | ❌ | ❌ | Local SQL Server | ❌ |
+| `auth-aspire-no-docker` | `UserManagementAuthLocal` | ✅ | ✅ | Local SQL Server | ✅ `/api/v1` |
+
+How to use: open Claude Code in this folder, set `<PARENT_FOLDER>` in the file (or let Claude ask), then send the file's content as your prompt. Needs the [machine requirements](#-machine-requirements), plus Docker Desktop for the first solution. Three full runs in parallel use roughly three times the tokens of one, so expect a large bill.
+
+Don't want to run it? See sample generated output in the [demonstration repository](https://github.com/phongtnguyen-kms/dotnet-restapi-claude-scaffolder-demonstration).
 
 ## 🛠️ Maintaining the scaffolder
 
